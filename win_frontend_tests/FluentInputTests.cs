@@ -89,6 +89,7 @@ internal static class FluentInputTests
 
         double end = scroll.VerticalOffset + 48;
         var reached = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool systemAnimationEnabled = FluentMotion.Enabled(scroll);
         int intermediateFrames = 0;
         ScrollChangedEventHandler onScrolled = (_, e) =>
         {
@@ -100,7 +101,11 @@ internal static class FluentInputTests
         {
             scroll.ScrollWheel(-120, 3, animate: true);
             await reached.Task.WaitAsync(TimeSpan.FromSeconds(3));
-            Require(intermediateFrames >= 3, "Composition frames must advance the real scroll offset, not jump to the final offset.");
+            if (systemAnimationEnabled)
+                Require(intermediateFrames >= 3, $"Composition frames must advance the real scroll offset, not jump to the final offset (observed {intermediateFrames}).");
+            else
+                Require(intermediateFrames == 0, "Reduced-motion policy must jump directly to the final scroll offset.");
+            Console.WriteLine($"Composition scroll: animations={systemAnimationEnabled}, intermediate frames={intermediateFrames}.");
         }
         finally
         {
