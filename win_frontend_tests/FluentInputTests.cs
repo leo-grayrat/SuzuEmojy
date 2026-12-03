@@ -15,6 +15,14 @@ internal static class FluentInputTests
     internal static async Task Run()
     {
         CheckKeyboard();
+        var full = new[] { "A", "X", "B", "Y", "C" };
+        var visible = new[] { "A", "B", "C" };
+        Require(InsertionSlot.MoveInFullOrder(full, visible, 0, 2, StringComparer.Ordinal).SequenceEqual(new[] { "X", "B", "Y", "C", "A" }),
+            "Moving forward in a category must insert after the target in the full order.");
+        Require(InsertionSlot.MoveInFullOrder(full, visible, 2, 0, StringComparer.Ordinal).SequenceEqual(new[] { "C", "A", "X", "B", "Y" }),
+            "Moving backward in a category must insert before the target in the full order.");
+        Require(InsertionSlot.MoveInFullOrder(full, visible, 1, 1, StringComparer.Ordinal).SequenceEqual(full),
+            "A no-op reorder must preserve the full order.");
         var content = new Canvas { Height = 2500 };
         var scroll = CreateScroll(content);
         Layout(scroll);

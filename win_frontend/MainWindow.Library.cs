@@ -59,7 +59,8 @@ public partial class MainWindow
             return menu;
         };
         gallery.EnableReorder(GalleryInsertionLayer, () => !LibraryBusy && !selecting, (from, to) =>
-            Run(new("order", InsertionSlot.Move(gallery.Items.Select(item => item.Path), from, to)), "表情排序"));
+            Run(new("order", InsertionSlot.MoveInFullOrder(library.Images.Select(item => item.Path),
+                gallery.Items.Select(item => item.Path).ToArray(), from, to, LibraryImagePaths.Comparer)), "表情排序"));
         EnableCategoryInsertion();
         ConfigureDrop(GalleryPage, () => current?.Name);
         PreviewKeyDown += (_, e) =>

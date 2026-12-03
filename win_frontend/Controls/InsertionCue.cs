@@ -21,6 +21,24 @@ internal readonly record struct InsertionSlot(int Index, Rect Mark)
         return order;
     }
 
+    // A filtered view is a subsequence of the full order. Move only the
+    // dragged item relative to the target, preserving all other items.
+    internal static T[] MoveInFullOrder<T>(IEnumerable<T> full, IReadOnlyList<T> visible,
+        int source, int destination, IEqualityComparer<T> comparer)
+    {
+        var order = full.ToList();
+        if (source == destination) return order.ToArray();
+        var item = visible[source];
+        var target = visible[destination];
+        int from = order.FindIndex(x => comparer.Equals(x, item));
+        int anchor = order.FindIndex(x => comparer.Equals(x, target));
+        if (from < 0 || anchor < 0) throw new ArgumentException("Gallery changed during reorder.");
+        order.RemoveAt(from);
+        anchor = order.FindIndex(x => comparer.Equals(x, target));
+        order.Insert(anchor + (source < destination ? 1 : 0), item);
+        return order.ToArray();
+    }
+
     // The first sortable tile need not be the first child (e.g. the sidebar's Home tile).
     internal static InsertionSlot? NearGrid(Point pointer, int first, int count, int columns, double rowStride,
         double gridTop, Func<int, Rect> bounds)
