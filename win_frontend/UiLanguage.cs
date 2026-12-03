@@ -25,6 +25,7 @@ internal sealed class UiLanguage
     internal static string Normalize(string code) => IsSupported(code) ? code : "zh";
     internal static void Initialize(string code) => current = Load(code);
     internal static string T(string source, string? context = null) => current.Translate(source, context);
+    internal static string F(string source, params object[] values) => string.Format(T(source), values);
 
     internal static UiLanguage Load(string code)
     {
@@ -42,4 +43,14 @@ internal sealed class UiLanguage
             !string.IsNullOrEmpty(contextual)) return contextual;
         return strings.TryGetValue(source, out var text) && !string.IsNullOrEmpty(text) ? text : source;
     }
+}
+
+// Explicitly marked static XAML presentation text. Never apply to values
+// that double as persistent keys or user-supplied data.
+[System.Windows.Markup.MarkupExtensionReturnType(typeof(string))]
+public sealed class LocalizedTextExtension : System.Windows.Markup.MarkupExtension
+{
+    public LocalizedTextExtension(string source) => Source = source;
+    public string Source { get; }
+    public override object ProvideValue(IServiceProvider serviceProvider) => UiLanguage.T(Source);
 }
