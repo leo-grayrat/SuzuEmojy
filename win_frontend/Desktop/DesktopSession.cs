@@ -41,6 +41,7 @@ internal sealed class DesktopSession : IDisposable
     private GlobalHotkey? hotkey, quickHotkey;
     private int pendingRecents;
     private QuickPanel? quickPanel;
+    private QuickPanel? sendingQuickPanel;
     private Action<Sticker>? quickActivate;
     private PendingCopy? preparing;
     private string? mainHotkeyError, quickHotkeyError;
@@ -148,7 +149,9 @@ internal sealed class DesktopSession : IDisposable
         settings = snapshot;
         if (sendFormatChanged) sendMedia = new StickerSendMedia(cache, settings.Flag("convert_static_to_gif", true));
         if (bindingsChanged) BindHotkeys();
-        quickPanel?.RefreshFromLibrary(snapshot, window.QuickThumbnailSize);
+        // Keep the departing surface stable until the next wake.
+        if (quickPanel is { IsDismissing: false } panel)
+            panel.RefreshFromLibrary(snapshot, window.QuickThumbnailSize);
     }
 
     private void OpenSettings()
@@ -285,7 +288,11 @@ internal sealed class DesktopSession : IDisposable
         CancelHandoff();
         ClearWake();
         var panel = quickPanel ?? CreateQuickPanel();
-        if (panel.IsVisible) { panel.Hide(); return; }
+        if (panel.IsVisible && !panel.IsDismissing) { panel.Hide(); return; }
+        // A hotkey during the fade is a new wake, not a toggle of the old surface.
+        if (panel.IsDismissing) panel.Hide();
+        if (!panel.PrepareForWake()) return;
+        panel.RefreshFromLibrary(settings, window.QuickThumbnailSize);
         panel.ResetSearch();
         var panelHandle = CursorPlacement.Move(panel, panel.RequestedSize);
         BeginActivation(panel, panelHandle, target);
@@ -414,11 +421,25 @@ internal sealed class DesktopSession : IDisposable
         }
         if (ownsPanel) ClearWake();
         results.Record(sticker);
-        bool armed = ownsPanel && copy.Target is { } destination && paste.Begin(destination, panelHandle, sequence);
+        bool armed;
+        // RestoreForeground can synchronously raise Deactivated. Only this
+        // successful copy may defer that event's usual immediate Hide().
+        var quick = hide && ownsPanel ? panel as QuickPanel : null;
+        sendingQuickPanel = quick;
+        try
+        {
+            armed = ownsPanel && copy.Target is { } destination && paste.Begin(destination, panelHandle, sequence);
+        }
+        finally { sendingQuickPanel = null; }
         if (hide && ownsPanel && panel.IsVisible)
         {
             if (ReferenceEquals(panel, window)) placement.Flush();
-            panel.Hide();
+            // Never keep the source visible while it still owns the foreground,
+            // or when the destination changed. AutoPaste can still finish its
+            // normal asynchronous focus handoff after an immediate hide.
+            if (quick is not null && armed && copy.Target is { } recipient && input.Foreground == recipient.Handle)
+                quick.DismissAfterSend();
+            else panel.Hide();
         }
         if (armed) timer.Start();
         else if (copy.Target is not null) tray?.NotifyPasteSkipped();
@@ -474,6 +495,12 @@ internal sealed class DesktopSession : IDisposable
     private void WindowActivated(object? sender, EventArgs e)
     {
         if (sender is not Window panel) return;
+        if (panel is QuickPanel { IsDismissing: true } departing)
+        {
+            CancelHandoff();
+            departing.Hide();
+            return;
+        }
         // The HWND may already be foreground when the first card is clicked,
         // before WPF delivers Activated. That event belongs to the same wake.
         // A real departure clears the wake in WindowDeactivated.
@@ -492,7 +519,8 @@ internal sealed class DesktopSession : IDisposable
         if (sender is not Window panelWindow) return;
         if (WakeBelongsTo(panelWindow) && !wake.Activated) return; // Activation may not have completed yet.
         EndPanelHandoff(panelWindow);
-        if (sender is QuickPanel { IsVisible: true } panel) panel.Hide();
+        if (sender is QuickPanel { IsVisible: true, IsDismissing: false } panel && !ReferenceEquals(panel, sendingQuickPanel))
+            panel.Hide();
     }
 
     private void WindowClosing(object? sender, CancelEventArgs e)

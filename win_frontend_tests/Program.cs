@@ -247,7 +247,7 @@ internal static class Program
             catch (Exception error) { Console.Error.WriteLine(error); code = 1; }
             application.Shutdown(code);
         };
-        // No Window.Show, global shortcuts, focus change, mouse or clipboard.
+        // The exit-motion test uses a nonactivating offscreen window; no global shortcuts or real clipboard input.
         return application.Run();
     }
 
@@ -476,7 +476,7 @@ internal static class Program
             await WaitFor(() => quick.Cards.Children.OfType<Button>().Any());
             var dragged = quick.Gallery.DragFilePath!(quick.Gallery.Items[0]);
             quick.Cards.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await WaitFor(() => pastePlatform.Pastes == 1);
+            await WaitFor(() => pastePlatform.Pastes == 1 && !quick.IsVisible);
             Require(window.Refurbishing && pastePlatform.Media.Count == 2 && dragged is not null && File.Exists(dragged) &&
                 !quick.IsVisible, "The quick hotkey, drag payload and automatic paste must remain available during cleanup.");
             window.GalleryScroll.ScrollToVerticalOffset(150);

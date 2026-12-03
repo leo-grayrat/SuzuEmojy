@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using SuzuEmojy.Windows.Controls;
+using SuzuEmojy.Windows.Desktop;
 
 namespace SuzuEmojy.Windows;
 
@@ -14,6 +15,8 @@ public partial class QuickPanel : Window
     private readonly VirtualGallery gallery;
     private readonly PreviewPopup preview;
     private readonly DispatcherTimer searchTimer;
+    private readonly QuickPanelExit dismissal;
+    internal bool IsDismissing => dismissal.IsDismissing;
     private PanelAppearance appearance;
     internal VirtualGallery Gallery => gallery;
     internal Size RequestedSize { get; private set; }
@@ -24,13 +27,14 @@ public partial class QuickPanel : Window
     {
         this.results = results;
         InitializeComponent();
+        dismissal = new QuickPanelExit(this, Root);
         FluentTheme.Apply(this, library);
         ApplySize(library);
         appearance = PanelAppearance.Read(library);
         preview = new PreviewPopup(this, library, commands);
         RefreshWallpaper(library);
         gallery = new VirtualGallery(GalleryScroll, Cards, ReadThumbnailSize(library), GalleryLayout.Quick,
-            item => StickerActivated?.Invoke(item), preview.Schedule, preview.Hide, offscreen);
+            item => { if (!IsDismissing) StickerActivated?.Invoke(item); }, preview.Schedule, preview.Hide, offscreen);
         gallery.SizeChanged += preview.Hide;
         gallery.ZoomChanged += size => ThumbnailSizeChanged?.Invoke(size);
         searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -57,6 +61,15 @@ public partial class QuickPanel : Window
         };
         Closed += (_, _) => { searchTimer.Stop(); gallery.Dispose(); preview.Dispose(); Wallpaper.Release(); };
         ResetSearch();
+    }
+
+    internal bool PrepareForWake() => dismissal.PrepareForWake();
+
+    internal void DismissAfterSend()
+    {
+        searchTimer.Stop();
+        preview.Hide();
+        dismissal.Begin(FluentMotion.VisibleMotion(Root));
     }
 
     internal void ResetSearch()
