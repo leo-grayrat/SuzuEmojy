@@ -60,10 +60,8 @@ public partial class MainWindow
         };
         gallery.EnableReorder(GalleryInsertionLayer, () => !LibraryBusy && !selecting, (from, target, after) =>
         {
-            var currentOrder = library.Images.Select(item => item.Path).ToArray();
-            var order = InsertionSlot.MoveInFullOrder(currentOrder,
-                gallery.Items.Select(item => item.Path).ToArray(), from, target, after, LibraryImagePaths.Comparer);
-            if (!order.SequenceEqual(currentOrder, LibraryImagePaths.Comparer)) Run(new("order", order), "表情排序");
+            Run(new("order_anchor", [gallery.Items[from].Path, gallery.Items[target].Path],
+                Kind: after ? "after" : "before"), "表情排序");
         });
         EnableCategoryInsertion();
         ConfigureDrop(GalleryPage, () => current?.Name);
@@ -97,10 +95,10 @@ public partial class MainWindow
         (string Title, string Detail)? activity = null, bool background = false, bool preserveGallery = false)
     {
         if (LibraryBusy || commands is null || (background && inboxWork.IsBusy)) return null;
-        bool reordering = command.Action is "order" or "category_order";
+        bool reordering = command.Action is "order" or "order_anchor" or "category_order";
         bool animateEdit = command.Action is "create_category" or "remove_category" or "add" or "move" or "remove" or
             "delete" or "import_zip" or "import_inbox";
-        var orderAction = reordering ? command.Action : null;
+        var orderAction = command.Action == "order_anchor" ? "order" : reordering ? command.Action : null;
         var optimistic = reload && !background ? LibraryEditPreview.For(command) : null;
         bool showBusy = !background && !reordering && !animateEdit;
         using var operation = (background ? inboxWork : galleryWork).Begin(LeavePolicy.FinishBeforeLeaving);

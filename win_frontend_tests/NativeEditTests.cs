@@ -69,6 +69,12 @@ internal static class NativeEditTests
         var afterStickerOrder = (await runtime.Run(new("order", [second, first]), true)).Snapshot!;
         Require(afterStickerOrder.Images.Select(x => x.Path).SequenceEqual(new[] { third, second, first }),
             "Reordering a subset must keep unselected positions unchanged.");
+        // The caller may have observed a different order before this write.
+        await runtime.Run(new("order", [second, third, first]), false);
+        var anchored = (await runtime.Run(new("order_anchor", [first, second], Kind: "before"), true)).Snapshot!;
+        Require(anchored.Images.Select(x => x.Path).SequenceEqual(new[] { first, second, third }),
+            "An anchored move must preserve the latest relative order of other images.");
+        await Fails(() => runtime.Run(new("order_anchor", [first, outsider], Kind: "after"), true));
 
         var recent = (await runtime.Run(new("recent", [first], Limit: 3), false)).Result.Recent!;
         Require(recent.SequenceEqual(new[] { Path.GetFileName(first), Path.GetFileName(second), Path.GetFileName(third) }),
