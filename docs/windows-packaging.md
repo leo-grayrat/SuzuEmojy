@@ -52,6 +52,14 @@ TG 的 APNG 转 GIF 保留原有播放节奏，最高约 60 fps；GIF 按 10 毫
 
 正式发布时，使用三段数字版本（如 `2.0.0`），创建同版本的稳定版 GitHub Release（如 `v2.0.0`），上传原名 `SuzuEmojy-Windows-2.0.0-win-x64-system-runtime.zip` 和对应 FFmpeg 源码包。确认 GitHub API 中该 ZIP 已有 `sha256:` 摘要，并将稳定版设为 Latest。每次发布递增版本，不复用已发布的版本号。
 
+为避免漏传对应源码包，可使用下列脚本创建包含全部附件的 **草稿 Release**（先完成封包；需要已登录的 GitHub CLI）。脚本不会自动发布；检查草稿的附件与说明后，再手动发布。不要混用不同封包目录的 ZIP 和源码包。
+
+```powershell
+.\scripts\draft_windows_release.ps1 -PackageDirectory 'dist/windows-packages/SuzuEmojy-Windows-2.0.0-win-x64-system-runtime' -Repository 'IxinorTyan/SuzuEmojy' -NotesFile 'release-notes.md'
+```
+
+可加 `-ValidateOnly` 仅验证本地附件，不需要联网或 GitHub CLI。旧版本已经发布的缺失附件，需要使用当时实际构建对应的源码包补发；不能用未经确认匹配的当前源码替代。
+
 发布说明请保留[中英文图库迁移提示](https://github.com/IxinorTyan/SuzuEmojy/blob/main/docs/windows-release-notes.md)。
 
 发布前可以用离屏测试工具演练真实 ZIP 升级和启动探测：
