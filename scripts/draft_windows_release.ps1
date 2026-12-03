@@ -30,60 +30,12 @@ $tar = Get-Command tar.exe -CommandType Application -ErrorAction Stop | Select-O
 $entries = @(& $tar.Source -tf $sources)
 if ($LASTEXITCODE -ne 0 -or $entries.Count -eq 0) { throw 'Invalid FFmpeg source archive.' }
 $requiredEntries = @(
-    '^dist/ffmpeg-minimal-downloads/ffmpeg-[^/]+\.tar\.xz
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-,
-    '^dist/ffmpeg-minimal-downloads/libvpx-[^/]+\.tar\.gz
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-,
-    '^dist/ffmpeg-minimal-downloads/zlib-[^/]+\.tar\.xz
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-,
-    '^scripts/build_ffmpeg_minimal\.sh
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-,
-    '^docs/ffmpeg-minimal\.md
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-,
-    '^config\.h
-if ($ValidateOnly) { return }
-if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Specify -Repository owner/name.' }
-if (-not $NotesFile -or !(Test-Path -LiteralPath $NotesFile -PathType Leaf)) { throw 'Specify -NotesFile.' }
-$gh = Get-Command gh -CommandType Application -ErrorAction Stop | Select-Object -First 1
-# Keep publication manual, and require a pre-existing matching tag.
-& $gh.Source release create "v$version" $zip.FullName $checksum $sources --repo $Repository --draft --verify-tag --title "v$version" --notes-file $NotesFile
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the complete draft release; inspect any draft before publication.' }
-
+    '^dist/ffmpeg-minimal-downloads/ffmpeg-[^/]+\.tar\.xz$',
+    '^dist/ffmpeg-minimal-downloads/libvpx-[^/]+\.tar\.gz$',
+    '^dist/ffmpeg-minimal-downloads/zlib-[^/]+\.tar\.xz$',
+    '^scripts/build_ffmpeg_minimal\.sh$',
+    '^docs/ffmpeg-minimal\.md$',
+    '^config\.h$'
 )
 foreach ($pattern in $requiredEntries) {
     if (!($entries -cmatch $pattern)) { throw "Missing expected FFmpeg source archive entry: $pattern" }
