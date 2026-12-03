@@ -58,9 +58,13 @@ public partial class MainWindow
             menu.Placement = PlacementMode.MousePoint;
             return menu;
         };
-        gallery.EnableReorder(GalleryInsertionLayer, () => !LibraryBusy && !selecting, (from, to) =>
-            Run(new("order", InsertionSlot.MoveInFullOrder(library.Images.Select(item => item.Path),
-                gallery.Items.Select(item => item.Path).ToArray(), from, to, LibraryImagePaths.Comparer)), "表情排序"));
+        gallery.EnableReorder(GalleryInsertionLayer, () => !LibraryBusy && !selecting, (from, target, after) =>
+        {
+            var currentOrder = library.Images.Select(item => item.Path).ToArray();
+            var order = InsertionSlot.MoveInFullOrder(currentOrder,
+                gallery.Items.Select(item => item.Path).ToArray(), from, target, after, LibraryImagePaths.Comparer);
+            if (!order.SequenceEqual(currentOrder, LibraryImagePaths.Comparer)) Run(new("order", order), "表情排序");
+        });
         EnableCategoryInsertion();
         ConfigureDrop(GalleryPage, () => current?.Name);
         PreviewKeyDown += (_, e) =>
