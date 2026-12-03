@@ -10,6 +10,7 @@ internal static class NativeEditTests
 {
     internal static async Task Run(string output)
     {
+        CheckIndexCrashRecovery(output);
         var root = Path.Combine(output, $"原生图库写入-{Guid.NewGuid():N}");
         var images = Directory.CreateDirectory(Path.Combine(root, "images")).FullName;
         var first = Path.Combine(images, "🫖甲.png");
@@ -111,6 +112,50 @@ internal static class NativeEditTests
         Require(final.Categories.Length == 0 && new[] { first, second, third }.All(file => File.ReadAllBytes(file).SequenceEqual(new byte[] { 1, 2, 3 })) &&
             !LibraryEdits.Handles(new("remove_category", DeleteImages: true)),
             "Removing a folder must not remove image originals or fall back to a stale JSON list.");
+    }
+
+    private static void CheckIndexCrashRecovery(string output)
+    {
+        foreach (var checkpoint in new[] { "category_icons.json", "categories.json", "committed" })
+        {
+            var root = Directory.CreateDirectory(Path.Combine(output, $"crash-{Guid.NewGuid():N}")).FullName;
+            File.WriteAllText(Path.Combine(root, "category_icons.json"), "{}");
+            File.WriteAllText(Path.Combine(root, "categories.json"), "{\"old\":[]}");
+            using (var db = LibraryEdits.Open(root, "categories.db", CancellationToken.None,
+                LibraryEdits.CreateCategories, LibraryEdits.CreateMembership))
+            {
+                db.Execute("INSERT INTO categories(name) VALUES ('old')", CancellationToken.None);
+                db.Execute("COMMIT", CancellationToken.None);
+            }
+            var exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (exe.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) exe = Path.ChangeExtension(exe, ".exe");
+            using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,
+                $"--index-crash-worker \"{root}\" {checkpoint}") { UseShellExecute = false, CreateNoWindow = true })!;
+            if (!child.WaitForExit(15000)) { child.Kill(); throw new InvalidOperationException("Crash worker timed out."); }
+            Require(child.ExitCode == 73, $"Crash worker exited unexpectedly: {child.ExitCode}.");
+            IndexEditRecovery.Recover(root);
+            IndexEditRecovery.Recover(root);
+            bool committed = checkpoint == "committed";
+            using var read = WindowsSqlite.OpenIfPresent(Path.Combine(root, "categories.db"))!;
+            Require(read.Read("SELECT name FROM categories", 1, CancellationToken.None).Single()[0] == (committed ? "new" : "old"),
+                "Database did not recover to the expected transaction.");
+            var names = LibrarySnapshotReader.ReadObject(root, "categories.json");
+            var icons = LibrarySnapshotReader.ReadObject(root, "category_icons.json");
+            Require(names.ContainsKey(committed ? "new" : "old") && icons.ContainsKey("new") == committed &&
+                !Directory.EnumerateFiles(root, ".index-*").Any(), "Mirror recovery disagrees with SQLite or left a journal.");
+        }
+    }
+
+    internal static void CrashWorker(string root, string checkpoint)
+    {
+        using var db = LibraryEdits.Open(root, "categories.db", CancellationToken.None,
+            LibraryEdits.CreateCategories, LibraryEdits.CreateMembership);
+        db.Execute("UPDATE categories SET name='new'", CancellationToken.None);
+        IndexEditRecovery.CommitCore(db, root, "categories.db", CancellationToken.None,
+            step => { if (step == checkpoint) Environment.Exit(73); },
+            ("category_icons.json", new System.Collections.Generic.Dictionary<string, string> { ["new"] = "icon" }),
+            ("categories.json", new System.Collections.Generic.Dictionary<string, string[]> { ["new"] = [] }));
+        throw new InvalidOperationException("Crash checkpoint was not reached.");
     }
 
     private static async Task Fails(Func<Task> run, bool io = false)

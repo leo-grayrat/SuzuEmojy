@@ -60,6 +60,7 @@ public partial class App : Application
             var (library, misplaced) = await System.Threading.Tasks.Task.Run(() =>
             {
                 StartupLibraryRefurbish.Recover(data);
+                IndexEditRecovery.Recover(data);
                 LanSyncWindowsLibrary.RecoverPending(data, CancellationToken.None);
                 var snapshot = LibrarySnapshotReader.Read(data, CancellationToken.None);
                 return (snapshot, StartupLibraryMigration.FindMisplaced(install, snapshot, autostart, customData));

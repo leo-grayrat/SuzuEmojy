@@ -135,6 +135,8 @@ internal sealed class LibraryCommands(string repository, string data)
         await gate.WaitAsync(cancellation);
         try
         {
+            if (ReferenceEquals(gate, serial))
+                await Task.Run(() => IndexEditRecovery.Recover(data), cancellation);
             if (command.Action == "recent" && command.Paths is { Length: 1 } paths && refurbishedNames is { } names &&
                 !File.Exists(paths[0]) && names.TryGetValue(Path.GetFileName(paths[0]), out var renamed))
                 command = command with { Paths = [Path.Combine(Path.GetDirectoryName(paths[0])!, renamed)] };
