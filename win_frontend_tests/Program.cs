@@ -677,6 +677,17 @@ internal static class Program
             platform.Foreground = 99;
             await Task.Delay(100);
             Require(platform.Pastes == 1, "Switching to another application must not send the pending sticker.");
+
+            var old = quick;
+            int attempts = 0;
+            quick = session.PrepareQuickPanelForWake(old, candidate => ++attempts != 1 && candidate.PrepareForWake());
+            Require(attempts == 2 && quick is not null && !ReferenceEquals(old, quick) &&
+                !quick.IsVisible && !Application.Current.Windows.OfType<QuickPanel>().Contains(old),
+                "A failed restoration must retire the old window and use a fresh hidden panel.");
+            Require(session.PrepareQuickPanelForWake(quick!, _ => false) is null &&
+                !Application.Current.Windows.OfType<QuickPanel>().Any(),
+                "A replacement that cannot be prepared must also be retired without displaying it.");
+            quick = null;
         }
         finally
         {
