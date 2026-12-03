@@ -291,7 +291,21 @@ internal sealed class DesktopSession : IDisposable
         if (panel.IsVisible && !panel.IsDismissing) { panel.Hide(); return; }
         // A hotkey during the fade is a new wake, not a toggle of the old surface.
         if (panel.IsDismissing) panel.Hide();
-        if (!panel.PrepareForWake()) return;
+        if (!panel.PrepareForWake())
+        {
+            // Never reopen a window whose native input state is uncertain.
+            // Retire the cached HWND and retry with a newly constructed panel.
+            ReleaseQuickPanel();
+            panel = CreateQuickPanel();
+            if (!panel.PrepareForWake())
+            {
+                ReleaseQuickPanel();
+                const string message = "快速面板无法恢复，请再次尝试快捷键。";
+                if (tray is not null) tray.NotifyHotkeysUnavailable(message);
+                else Trace.TraceWarning(message);
+                return;
+            }
+        }
         panel.RefreshFromLibrary(settings, window.QuickThumbnailSize);
         panel.ResetSearch();
         var panelHandle = CursorPlacement.Move(panel, panel.RequestedSize);
