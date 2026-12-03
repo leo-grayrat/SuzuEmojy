@@ -11,6 +11,7 @@ internal static class NativeEditTests
     internal static async Task Run(string output)
     {
         CheckIndexCrashRecovery(output);
+        await CheckRecoveryGuards(output);
         var root = Path.Combine(output, $"原生图库写入-{Guid.NewGuid():N}");
         var images = Directory.CreateDirectory(Path.Combine(root, "images")).FullName;
         var first = Path.Combine(images, "🫖甲.png");
@@ -146,8 +147,48 @@ internal static class NativeEditTests
         }
     }
 
+    private static async Task CheckRecoveryGuards(string output)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(output, $"guards-{Guid.NewGuid():N}")).FullName;
+        using (var lease = LibraryRootLease.Acquire(root))
+        {
+            bool denied = false;
+            try { using var second = LibraryRootLease.Acquire(root); }
+            catch (IOException) { denied = true; }
+            Require(denied, "The same library must not be opened by another writer.");
+        }
+        using (LibraryRootLease.Acquire(root)) { }
+        var journal = Path.Combine(root, ".index-edit-journal.json");
+        using (var db = LibraryEdits.Open(root, "order.db", CancellationToken.None, LibraryEdits.CreateOrder))
+        {
+            db.Execute("INSERT INTO item_orders VALUES ('a.png', 0)", CancellationToken.None);
+            IndexEditRecovery.CommitCore(db, root, "order.db", CancellationToken.None,
+                step => { if (step == "committed") throw new IOException("injected cleanup failure"); },
+                ("order.json", new[] { "a.png" }));
+        }
+        Require(File.Exists(journal), "Committed edit must retain its journal on cleanup failure.");
+        IndexEditRecovery.Recover(root);
+        Require(!File.Exists(journal) && File.ReadAllText(Path.Combine(root, "order.json")).Contains("a.png"),
+            "Recovery must preserve a committed edit.");
+
+        // A journal that cannot be read/recovered must prevent each writer
+        // from advancing the library. Use a locked file instead of a real peer.
+        File.WriteAllText(journal, "{}");
+        using (File.Open(journal, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var runtime = new LibraryCommands(Path.Combine(root, "missing"), root);
+            using var stream = new MemoryStream();
+            await Fails(() => runtime.Synchronize(stream, _ => {}, CancellationToken.None), io: true);
+            await Fails(() => runtime.RefurbishOnStartup(CancellationToken.None), io: true);
+            await Fails(() => runtime.SaveSettings(new System.Collections.Generic.Dictionary<string, object>()), io: true);
+            Require(stream.Length == 0, "A failed recovery must prevent sync from sending a revision.");
+        }
+        File.Delete(journal);
+    }
+
     internal static void CrashWorker(string root, string checkpoint)
     {
+        using var lease = LibraryRootLease.Acquire(root);
         using var db = LibraryEdits.Open(root, "categories.db", CancellationToken.None,
             LibraryEdits.CreateCategories, LibraryEdits.CreateMembership);
         db.Execute("UPDATE categories SET name='new'", CancellationToken.None);

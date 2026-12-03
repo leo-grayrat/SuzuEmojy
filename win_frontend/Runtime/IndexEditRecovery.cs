@@ -91,6 +91,7 @@ internal static class IndexEditRecovery
         var pending = new Pending(id, database, entries);
         var journalTemp = Temp(root, id, "journal", "tmp");
         bool journaled = false;
+        bool committed = false;
         try
         {
             foreach (var mirror in mirrors)
@@ -122,9 +123,17 @@ internal static class IndexEditRecovery
                 checkpoint?.Invoke(entry.Name);
             }
             db.Execute("COMMIT", CancellationToken.None);
+            committed = true;
             checkpoint?.Invoke("committed");
             File.Delete(journal);
             journaled = false;
+        }
+        catch (Exception error) when (committed && error is IOException or UnauthorizedAccessException)
+        {
+            // A successful edit must return its result even if cleanup fails.
+            // Keep the journal and backups; every later writer must recover
+            // before changing the mirrors or replacing the transaction marker.
+            System.Diagnostics.Trace.TraceWarning("Committed index edit; journal cleanup deferred: {0}", error.Message);
         }
         catch
         {

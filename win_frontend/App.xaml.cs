@@ -11,6 +11,7 @@ public partial class App : Application
 {
     private DesktopSession? desktop;
     private Mutex? instance;
+    private FileStream? libraryLease;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -57,10 +58,11 @@ public partial class App : Application
                 }
                 else throw new ArgumentException("Expected [--autostart] [--data <directory>].");
             }
+            libraryLease = LibraryRootLease.Acquire(data);
             var (library, misplaced) = await System.Threading.Tasks.Task.Run(() =>
             {
-                StartupLibraryRefurbish.Recover(data);
                 IndexEditRecovery.Recover(data);
+                StartupLibraryRefurbish.Recover(data);
                 LanSyncWindowsLibrary.RecoverPending(data, CancellationToken.None);
                 var snapshot = LibrarySnapshotReader.Read(data, CancellationToken.None);
                 return (snapshot, StartupLibraryMigration.FindMisplaced(install, snapshot, autostart, customData));
@@ -87,6 +89,6 @@ public partial class App : Application
             desktop?.Dispose();
             base.OnExit(e);
         }
-        finally { instance?.Dispose(); }
+        finally { libraryLease?.Dispose(); instance?.Dispose(); }
     }
 }

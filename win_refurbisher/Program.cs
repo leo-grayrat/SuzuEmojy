@@ -22,6 +22,12 @@ internal static class Program
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancellation.Cancel(); };
         try
         {
+            if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
+            using var lease = LibraryRootLease.Acquire(source);
+            // The standalone refurbisher promises not to modify the original
+            // library; a pending edit must be recovered by the desktop app.
+            if (File.Exists(Path.Combine(source, ".index-edit-journal.json")))
+                throw new IOException("请先启动桌面程序恢复未完成的图库编辑，再退出并运行独立翻新工具。");
             var result = LibraryRefurbish.Run(source, destination, cancellation.Token,
                 (count, total) => Console.WriteLine($"已处理 {count}/{total}"));
             Console.WriteLine($"图库副本：{Path.GetFullPath(destination)}");
