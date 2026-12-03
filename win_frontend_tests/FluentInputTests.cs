@@ -255,9 +255,12 @@ internal static class FluentInputTests
             scroll.ScrollWheel(-120, 60, animate: true);
             var continued = scroll.VerticalOffset;
             masonry.SetItems(items.Take(900).ToArray(), resetScroll: false);
-            await Render();
+            Layout(scroll);
             Require(scroll.IsContinuousScrolling && scroll.VerticalOffset >= continued,
                 "An in-place masonry update must not restart the scroll gesture.");
+            await Render();
+            Require(scroll.VerticalOffset >= continued,
+                "Rendering the updated masonry must not reset its scroll offset.");
             masonry.SetItems(items);
             await Render();
             scroll.AdvanceMotion(.15);
