@@ -86,7 +86,7 @@ internal sealed class QuickPanelExit
     {
         if (!RestoreInput()) return false;
         var handle = new WindowInteropHelper(window).Handle;
-        if (handle == 0) return false;
+        if (handle == IntPtr.Zero) return false;
         int style = GetWindowLongW(handle, ExtendedStyle);
         // WS_EX_TRANSPARENT is mouse click-through for a layered window.
         // QuickPanel uses AllowsTransparency=True. Fail closed if that changes.

@@ -220,7 +220,12 @@ internal static class Program
             int code = 0;
             try
             {
-                if (fluentInput) { await FluentInputTests.Run(); Console.WriteLine("Fluent input tests passed."); }
+                if (fluentInput)
+                {
+                    await FluentInputTests.Run();
+                    await CheckQuickPanelSendHandoff();
+                    Console.WriteLine("Fluent input tests passed.");
+                }
                 else if (longGallery) await CheckLongGallery(args);
                 else if (galleryInteractions)
                 {
@@ -617,13 +622,91 @@ internal static class Program
         }
     }
 
+    private static async Task CheckQuickPanelSendHandoff()
+    {
+        var fixture = Path.Combine(Path.GetTempPath(), $"suzu-quick-exit-{Guid.NewGuid():N}");
+        NativeGalleryFixture.Create(fixture, 2, dark: false);
+        var data = Path.Combine(fixture, "data");
+        var snapshot = await LibrarySnapshot.ReadAsync(data);
+        snapshot.Settings["convert_static_to_gif"] = JsonSerializer.SerializeToElement(false);
+        snapshot.Settings["disable_animations"] = JsonSerializer.SerializeToElement(true);
+        var window = new MainWindow(snapshot, offscreen: true);
+        var platform = new StartupPastePlatform();
+        var session = new DesktopSession(window, snapshot, data, new LibraryCommands(fixture, data),
+            input: platform, writeClipboard: platform.Copy);
+        QuickPanel? quick = null;
+        const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        try
+        {
+            quick = (QuickPanel)typeof(DesktopSession).GetMethod("CreateQuickPanel", privateInstance)!.Invoke(session, null)!;
+            quick.ShowActivated = false;
+            quick.Left = -10000;
+            quick.Top = -10000;
+            var handle = new System.Windows.Interop.WindowInteropHelper(quick).EnsureHandle();
+            var target = new PasteTarget(StartupPastePlatform.Target, new(1, 2), 0);
+            void Open()
+            {
+                quick.Show();
+                typeof(DesktopSession).GetMethod("BeginActivation", privateInstance)!.Invoke(session, [quick, handle, target]);
+                platform.Foreground = handle;
+                typeof(Window).GetMethod("OnActivated", privateInstance)!.Invoke(quick, [EventArgs.Empty]);
+            }
+            void Click() => typeof(DesktopSession).GetMethod("CopySticker", privateInstance)!
+                .Invoke(session, [quick, snapshot.Images[0], true]);
+
+            bool deactivated = false, keptVisible = false;
+            platform.ForegroundRestored = () =>
+            {
+                typeof(Window).GetMethod("OnDeactivated", privateInstance)!.Invoke(quick, [EventArgs.Empty]);
+                deactivated = true;
+                keptVisible = quick.IsVisible;
+            };
+            Open();
+            Click();
+            await Until(() => platform.Pastes == 1 && !quick.IsVisible);
+            Require(deactivated && keptVisible && platform.Media.Count == 1,
+                "Synchronous focus loss during the successful copy must not preempt the chosen exit policy.");
+            Require(!quick.IsDismissing, "Reduced motion must hide without retaining a departing window.");
+
+            platform.BlockForegroundRestore = true;
+            Open();
+            Click();
+            await Until(() => platform.Media.Count == 2 && !quick.IsVisible);
+            Require(!quick.IsDismissing && platform.Pastes == 1,
+                "A failed synchronous focus restore must hide immediately, without injecting into the source.");
+            platform.Foreground = 99;
+            await Task.Delay(100);
+            Require(platform.Pastes == 1, "Switching to another application must not send the pending sticker.");
+        }
+        finally
+        {
+            session.Dispose();
+            quick?.Close();
+            window.Close();
+            try { Directory.Delete(fixture, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        static async Task Until(Func<bool> ready)
+        {
+            var clock = Stopwatch.StartNew();
+            while (!ready())
+            {
+                Require(clock.Elapsed < TimeSpan.FromSeconds(5), "Timed out waiting for quick panel send handoff.");
+                await Task.Delay(15);
+            }
+        }
+    }
+
     private sealed class StartupPastePlatform : IPastePlatform
     {
         internal static readonly nint Target = (nint)42;
         internal readonly List<ClipboardMedia> Media = [];
         internal int Pastes;
         internal int CopyAttempts, SupersededCopies;
-        internal bool ClipboardBusy;
+        internal bool ClipboardBusy, BlockForegroundRestore;
+        internal Action? ForegroundRestored;
         public nint Foreground { get; set; }
         public uint ClipboardSequence { get; private set; } = 1;
         public bool ModifiersDown => false;
@@ -631,7 +714,12 @@ internal static class Program
         public WindowIdentity? Identify(nint window) => window == 0 ? null : new(1, window == Target ? 2u : OwnProcess);
         public bool IsPasteTarget(nint window) => window == Target;
         public nint FocusedControl(PasteTarget target) => Foreground == target.Handle ? target.Handle : 0;
-        public void RestoreForeground(nint window) => Foreground = window;
+        public void RestoreForeground(nint window)
+        {
+            if (BlockForegroundRestore) return;
+            Foreground = window;
+            ForegroundRestored?.Invoke();
+        }
         public void RestoreControlFocus(PasteTarget target, uint sequence) =>
             throw new InvalidOperationException("A self-focused window must not enter native child recovery.");
         public bool SendPaste() { Pastes++; return true; }
