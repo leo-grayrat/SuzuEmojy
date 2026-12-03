@@ -33,7 +33,7 @@ public partial class MainWindow
     }
 
     private PageRoute SettingsRoute(SettingsPage page) =>
-        new("设置", page, Leave: () =>
+        new(UiLanguage.T("设置"), page, Leave: () =>
         {
             FlushSettings();
             HotkeyRecordingChanged?.Invoke(false);
@@ -102,7 +102,7 @@ public partial class MainWindow
         {
             if (commands is null) return;
             var about = new AboutPage(commands.Updates, Updates, InstallUpdate);
-            OpenPage(new("关于软件", about, Leave: about.Cancel, Work: about.PageWork));
+            OpenPage(new(UiLanguage.T("关于软件"), about, Leave: about.Cancel, Work: about.PageWork));
         };
         return page;
     }

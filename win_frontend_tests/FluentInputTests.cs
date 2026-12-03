@@ -15,6 +15,11 @@ internal static class FluentInputTests
     internal static async Task Run()
     {
         CheckKeyboard();
+        Require(UiLanguage.Load("en").Translate("界面语言") == "Language" &&
+            UiLanguage.Load("ja").Translate("界面语言") == "表示言語" &&
+            UiLanguage.Load("zh_TW").Translate("界面语言") == "介面語言", "All legacy language codes must load embedded resources.");
+        Require(UiLanguage.Load("invalid").Code == "zh" && UiLanguage.Load("en").Translate("unknown test key") == "unknown test key",
+            "Unsupported languages and missing keys must fall back safely.");
         var content = new Canvas { Height = 2500 };
         var scroll = CreateScroll(content);
         Layout(scroll);
