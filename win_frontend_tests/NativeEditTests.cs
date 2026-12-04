@@ -74,6 +74,10 @@ internal static class NativeEditTests
         var anchored = (await runtime.Run(new("order_anchor", [first, second], Kind: "before"), true)).Snapshot!;
         Require(anchored.Images.Select(x => x.Path).SequenceEqual(new[] { first, second, third }),
             "An anchored move must preserve the latest relative order of other images.");
+        Require(LibraryOrder.IsAnchorNoOp(new[] { "a", "b", "c" }, "a", "b", false, x => x, StringComparer.Ordinal) &&
+            LibraryOrder.IsAnchorNoOp(new[] { "a", "b", "c" }, "b", "a", true, x => x, StringComparer.Ordinal) &&
+            !LibraryOrder.IsAnchorNoOp(new[] { "a", "hidden", "b" }, "a", "b", false, x => x, StringComparer.Ordinal),
+            "Only an adjacent drop in the full order should be suppressed before storage.");
         // A true no-op must not replace the already-current JSON mirror.
         var orderMirror = Path.Combine(root, "order.json");
         using (File.Open(orderMirror, FileMode.Open, FileAccess.Read, FileShare.Read))
