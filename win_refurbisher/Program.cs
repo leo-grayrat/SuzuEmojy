@@ -16,7 +16,7 @@ internal static class Program
             Console.Error.WriteLine("用法：SuzuEmojy.LibraryRefurbisher.exe <旧图库 data 目录> <尚不存在的新目录> [--read-only-backup]");
             return 2;
         }
-        var source = args[0];
+        var source = Path.GetFullPath(args[0]);
         var destination = args[1];
 
         using var cancellation = new CancellationTokenSource();
