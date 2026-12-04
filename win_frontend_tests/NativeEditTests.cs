@@ -74,6 +74,20 @@ internal static class NativeEditTests
         var anchored = (await runtime.Run(new("order_anchor", [first, second], Kind: "before"), true)).Snapshot!;
         Require(anchored.Images.Select(x => x.Path).SequenceEqual(new[] { first, second, third }),
             "An anchored move must preserve the latest relative order of other images.");
+        // A true no-op must not replace the already-current JSON mirror.
+        var orderMirror = Path.Combine(root, "order.json");
+        using (File.Open(orderMirror, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var unchanged = (await runtime.Run(new("order_anchor", [first, second], Kind: "before"), true)).Snapshot!;
+            Require(unchanged.Images.Select(x => x.Path).SequenceEqual(new[] { first, second, third }),
+                "A true no-op must not rewrite the current mirror.");
+        }
+        // If the mirror is stale, the same gesture still repairs it.
+        File.WriteAllText(orderMirror, "[]");
+        await runtime.Run(new("order_anchor", [first, second], Kind: "before"), false);
+        Require(JsonSerializer.Deserialize<string[]>(File.ReadAllText(orderMirror))!
+            .SequenceEqual(new[] { Path.GetFileName(first), Path.GetFileName(second), Path.GetFileName(third) }),
+            "A no-op must not skip repair of a stale mirror.");
         await Fails(() => runtime.Run(new("order_anchor", [first, outsider], Kind: "after"), true));
 
         var recent = (await runtime.Run(new("recent", [first], Limit: 3), false)).Result.Recent!;
