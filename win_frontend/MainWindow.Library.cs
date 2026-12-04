@@ -60,7 +60,12 @@ public partial class MainWindow
         };
         gallery.EnableReorder(GalleryInsertionLayer, () => !LibraryBusy && !selecting, (from, target, after) =>
         {
-            Run(new("order_anchor", [gallery.Items[from].Path, gallery.Items[target].Path],
+            string source = gallery.Items[from].Path, anchor = gallery.Items[target].Path;
+            // A drop at its existing full-library position is not an edit.
+            // Do not send it to storage merely because the gallery uses a subset.
+            if (LibraryOrder.IsAnchorNoOp(library.Images, source, anchor, after,
+                item => item.Path, LibraryImagePaths.Comparer)) return;
+            Run(new("order_anchor", [source, anchor],
                 Kind: after ? "after" : "before"), "表情排序");
         });
         EnableCategoryInsertion();
