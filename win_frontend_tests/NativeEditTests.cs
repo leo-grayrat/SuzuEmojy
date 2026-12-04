@@ -158,6 +158,22 @@ internal static class NativeEditTests
             Require(denied, "The same library must not be opened by another writer.");
         }
         using (LibraryRootLease.Acquire(root)) { }
+        var lockFile = Path.Combine(root, ".suzu-library.lock");
+        File.SetAttributes(lockFile, FileAttributes.ReadOnly);
+        try
+        {
+            using var reader = LibraryRootLease.AcquireForRead(root);
+            using var anotherReader = LibraryRootLease.AcquireBackupRead(root);
+            Require(anotherReader is not null, "An existing read-only lock must support backup readers.");
+        }
+        finally { File.SetAttributes(lockFile, FileAttributes.Normal); }
+        using (var reader = LibraryRootLease.AcquireForRead(root))
+        {
+            bool denied = false;
+            try { using var writer = LibraryRootLease.Acquire(root); }
+            catch (IOException) { denied = true; }
+            Require(denied, "A backup reader must exclude live writers.");
+        }
         var journal = Path.Combine(root, ".index-edit-journal.json");
         using (var db = LibraryEdits.Open(root, "order.db", CancellationToken.None, LibraryEdits.CreateOrder))
         {
@@ -182,6 +198,13 @@ internal static class NativeEditTests
             await Fails(() => runtime.RefurbishOnStartup(CancellationToken.None), io: true);
             await Fails(() => runtime.SaveSettings(new System.Collections.Generic.Dictionary<string, object>()), io: true);
             Require(stream.Length == 0, "A failed recovery must prevent sync from sending a revision.");
+            var images = Directory.CreateDirectory(Path.Combine(root, "images"));
+            var original = Path.Combine(images.FullName, "salvage.png");
+            File.WriteAllBytes(original, [1, 2, 3]);
+            var destination = Directory.CreateDirectory(Path.Combine(output, $"salvage-{Guid.NewGuid():N}"));
+            var exported = await runtime.Run(new("export_files", [original], Value: destination.FullName), false);
+            Require(exported.Result.Count == 1 && File.ReadAllBytes(Path.Combine(destination.FullName, "salvage.png"))
+                .SequenceEqual(new byte[] { 1, 2, 3 }), "Recovery failure must not prevent safe raw image export.");
         }
         File.Delete(journal);
     }
