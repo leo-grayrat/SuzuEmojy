@@ -110,7 +110,7 @@ public partial class MainWindow : Window
             searchTimer.Start();
         };
         Search.KeyDown += (_, e) => {
-            if (e.Key == Key.Enter) { searchTimer.Stop(); FilterGallery(); e.Handled = true; }
+            if (e.Key == Key.Enter) { searchTimer.Stop(); FilterSearch(); e.Handled = true; }
         };
         preview = new PreviewPopup(this, library, commands);
         GalleryScroll.MiddleScrollStarted += preview.Hide;
