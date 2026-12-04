@@ -416,7 +416,8 @@ internal sealed class DesktopSession : IDisposable
             for (int attempt = 0; attempt < 4; attempt++)
             {
                 if (request.IsCancellationRequested) return;
-                copied = writeClipboard(panelHandle, media, baseline, out sequence);
+                // Clipboard ownership belongs to the session, not a replaceable quick panel.
+                copied = writeClipboard(handle, media, baseline, out sequence);
                 if (copied != FileClipboard.CopyResult.Busy || attempt == 3) break;
                 await Task.Delay(20, request.Token);
             }
