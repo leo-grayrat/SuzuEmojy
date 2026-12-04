@@ -678,12 +678,24 @@ internal static class Program
             await Task.Delay(100);
             Require(platform.Pastes == 1, "Switching to another application must not send the pending sticker.");
 
+            // Let a committed copy retry while the old quick panel is replaced.
+            Open();
+            platform.ClipboardBusy = true;
+            int beforeAttempts = platform.CopyAttempts;
+            Click();
+            await Until(() => platform.CopyAttempts > beforeAttempts);
             var old = quick;
+            platform.Foreground = 99;
+            typeof(Window).GetMethod("OnDeactivated", privateInstance)!.Invoke(old, [EventArgs.Empty]);
             int attempts = 0;
             quick = session.PrepareQuickPanelForWake(old, candidate => ++attempts != 1 && candidate.PrepareForWake());
             Require(attempts == 2 && quick is not null && !ReferenceEquals(old, quick) &&
                 !quick.IsVisible && !Application.Current.Windows.OfType<QuickPanel>().Contains(old),
                 "A failed restoration must retire the old window and use a fresh hidden panel.");
+            platform.ClipboardBusy = false;
+            await Until(() => platform.Media.Count == 3);
+            Require(platform.LastCopyOwner == new System.Windows.Interop.WindowInteropHelper(window).Handle &&
+                platform.Pastes == 1, "A committed copy must survive quick panel replacement without auto-paste.");
             Require(session.PrepareQuickPanelForWake(quick!, _ => false) is null &&
                 !Application.Current.Windows.OfType<QuickPanel>().Any(),
                 "A replacement that cannot be prepared must also be retired without displaying it.");
@@ -716,6 +728,7 @@ internal static class Program
         internal readonly List<ClipboardMedia> Media = [];
         internal int Pastes;
         internal int CopyAttempts, SupersededCopies;
+        internal nint LastCopyOwner;
         internal bool ClipboardBusy, BlockForegroundRestore;
         internal Action? ForegroundRestored;
         public nint Foreground { get; set; }
@@ -738,6 +751,7 @@ internal static class Program
         internal FileClipboard.CopyResult Copy(nint owner, ClipboardMedia media, uint expectedSequence, out uint sequence)
         {
             CopyAttempts++;
+            LastCopyOwner = owner;
             sequence = 0;
             if (ClipboardBusy) return FileClipboard.CopyResult.Busy;
             if (expectedSequence != ClipboardSequence)
