@@ -31,6 +31,7 @@ public partial class QuickPanel : Window
         RefreshWallpaper(library);
         gallery = new VirtualGallery(GalleryScroll, Cards, ReadThumbnailSize(library), GalleryLayout.Quick,
             item => StickerActivated?.Invoke(item), preview.Schedule, preview.Hide, offscreen);
+        gallery.HoverLeft = preview.HideHover;
         gallery.SizeChanged += preview.Hide;
         gallery.ZoomChanged += size => ThumbnailSizeChanged?.Invoke(size);
         searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
