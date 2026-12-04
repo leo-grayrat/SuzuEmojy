@@ -29,7 +29,11 @@ internal static class IndexEditRecovery
     {
         var journal = Path.Combine(root, Journal);
         RuntimePrimitives.EnsureNotReparse(journal);
-        if (!File.Exists(journal)) return;
+        // A missing journal means no mirror publication is pending. Only
+        // remove files matching our exact transaction naming scheme.
+        try { File.GetAttributes(journal); }
+        catch (FileNotFoundException) { CleanupOrphans(root); return; }
+        catch (DirectoryNotFoundException) { return; }
         var pending = JsonSerializer.Deserialize<Pending>(File.ReadAllText(journal));
         if (pending is null || pending.Id == Guid.Empty || pending.Database is null ||
             !Allowed.TryGetValue(pending.Database, out var allowed) || pending.Entries is null ||
@@ -113,6 +117,7 @@ internal static class IndexEditRecovery
                 stream.Flush(true);
             }
             token.ThrowIfCancellationRequested();
+            checkpoint?.Invoke("staged");
             if (!RuntimePrimitives.CommitFile(journalTemp, journal, false, token))
                 throw new IOException("Another index transaction is pending.");
             journaled = true;
@@ -127,6 +132,7 @@ internal static class IndexEditRecovery
             checkpoint?.Invoke("committed");
             File.Delete(journal);
             journaled = false;
+            checkpoint?.Invoke("retired");
         }
         catch (Exception error) when (committed && error is IOException or UnauthorizedAccessException)
         {
@@ -152,6 +158,27 @@ internal static class IndexEditRecovery
         {
             RuntimePrimitives.DiscardTemporaryFile(journalTemp);
             if (!journaled) Cleanup(root, pending);
+        }
+    }
+
+    private static void CleanupOrphans(string root)
+    {
+        foreach (var file in Directory.EnumerateFiles(root, ".index-*"))
+        {
+            var name = Path.GetFileName(file);
+            if (name.Length < 41 || name[39] != '-' ||
+                !Guid.TryParseExact(name.Substring(7, 32), "N", out _)) continue;
+            var tail = name.Substring(40);
+            bool owned = tail == "journal.tmp" || Allowed.Values.SelectMany(names => names)
+                .Any(mirror => tail == mirror + ".tmp" || tail == mirror + ".bak" || tail == mirror + ".restore");
+            if (!owned) continue;
+            try
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0)
+                    RuntimePrimitives.DiscardTemporaryFile(file);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            { System.Diagnostics.Trace.TraceWarning("Could not inspect orphaned index file: {0}", error.Message); }
         }
     }
 
