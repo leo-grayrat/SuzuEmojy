@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly Button filterButton, settingsButton, multiSelectButton, similarityButton, exchangeButton;
     private readonly VirtualGallery gallery;
     private readonly PreviewPopup preview;
+    private readonly MotionReveal selectionMotion;
     private readonly DispatcherTimer searchTimer;
     private readonly List<(Button Button, Category Category)> categoryButtons = new();
     private readonly HashSet<Sticker> selected = new();
@@ -45,6 +46,8 @@ public partial class MainWindow : Window
         this.offscreen = offscreen;
         imports = new(RunImport, UpdateImportQueueCount);
         InitializeComponent();
+        selectionMotion = new(GalleryPage, SelectionBar, () => new Vector(0, 8), enterMilliseconds: 130, exitMilliseconds: 110);
+        FluentMotion.Observe(SelectionBar, () => { if (!FluentMotion.Enabled(SelectionBar)) selectionMotion.Snap(); });
         sidebarExits = new(SidebarMotionLayer);
         SetupPageTransitions();
         layoutSave.Tick += (_, _) => FlushLayoutSettings();
@@ -94,7 +97,7 @@ public partial class MainWindow : Window
         filters = CreateFilterMenu(filterButton);
 
         searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        searchTimer.Tick += (_, _) => { searchTimer.Stop(); FilterGallery(); };
+        searchTimer.Tick += (_, _) => { searchTimer.Stop(); FilterSearch(); };
         SearchAction.Content = FluentGlyph.Create("search", 11, SearchAction);
         SearchAction.Click += (_, _) => {
             if (Search.Text.Length != 0) Search.Clear();
@@ -411,6 +414,12 @@ public partial class MainWindow : Window
 
     private void FilterGallery() => FilterGallery(categoryChange: false);
 
+    private void FilterSearch()
+    {
+        bool animate = GalleryScroll.VerticalOffset < .5 && FluentMotion.VisibleMotion(GalleryPage);
+        FilterGallery(categoryChange: false, animateOrder: animate, animateEdit: animate);
+    }
+
     private void FilterGallery(bool categoryChange, bool preserveScroll = false, bool animateOrder = false, bool animateEdit = false)
     {
         var query = Search.Text.Trim();
@@ -436,7 +445,11 @@ public partial class MainWindow : Window
         selecting = value;
         selected.Clear();
         anchor = null;
-        SelectionBar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        SelectionBar.IsEnabled = value;
+        SelectionBar.IsHitTestVisible = value;
+        if (value) selectionMotion.Show(() => SelectionBar.Visibility = Visibility.Visible);
+        else selectionMotion.Hide(() => SelectionBar.Visibility = Visibility.Collapsed,
+            immediate: !GalleryPage.IsVisible);
         RefreshSelection();
     }
 
