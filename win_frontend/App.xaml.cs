@@ -61,7 +61,14 @@ public partial class App : Application
             libraryLease = LibraryRootLease.Acquire(data);
             var (library, misplaced) = await System.Threading.Tasks.Task.Run(() =>
             {
-                IndexEditRecovery.Recover(data);
+                try { IndexEditRecovery.Recover(data); }
+                catch (Exception error)
+                {
+                    throw new IOException("图库索引恢复失败：" + error.Message +
+                        "\n请保留整个图库和恢复日志，不要用旧版程序打开。" +
+                        "\n退出后可在资源管理器中将原始图片目录复制到图库外的安全位置：" +
+                        "\n" + Path.Combine(data, "images"), error);
+                }
                 StartupLibraryRefurbish.Recover(data);
                 LanSyncWindowsLibrary.RecoverPending(data, CancellationToken.None);
                 var snapshot = LibrarySnapshotReader.Read(data, CancellationToken.None);
