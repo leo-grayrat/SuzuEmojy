@@ -83,6 +83,19 @@ internal sealed class LibraryEditPreview
 
 internal static class LibraryOrder
 {
+    internal static bool IsAnchorNoOp<T>(IReadOnlyList<T> current, string source, string target, bool after,
+        Func<T, string> key, IEqualityComparer<string> comparer)
+    {
+        if (comparer.Equals(source, target)) return true;
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (!comparer.Equals(key(current[i]), source)) continue;
+            int neighbor = after ? i - 1 : i + 1;
+            return neighbor >= 0 && neighbor < current.Count && comparer.Equals(key(current[neighbor]), target);
+        }
+        return false;
+    }
+
     // Compute from the latest order, moving only the selected image.
     internal static T[] MoveAnchor<T>(IEnumerable<T> current, string source, string target, bool after,
         Func<T, string> key, IEqualityComparer<string> comparer)
