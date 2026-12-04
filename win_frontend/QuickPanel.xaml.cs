@@ -56,11 +56,28 @@ public partial class QuickPanel : Window
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) return;
+            FluentMotion.Fade(Root, 1, 0, false);
             searchTimer.Stop();
             preview.Hide();
         };
         Closed += (_, _) => { searchTimer.Stop(); gallery.Dispose(); preview.Dispose(); Wallpaper.Release(); };
+        FluentMotion.Observe(Root, () => { if (!IsDismissing && !FluentMotion.Enabled(Root)) FluentMotion.Fade(Root, 1, 0, false); });
         ResetSearch();
+    }
+
+    internal void ShowWithMotion()
+    {
+        bool animate = FluentMotion.Enabled(Root);
+        FluentMotion.Fade(Root, animate ? 0 : 1, 0, false);
+        Show();
+        FluentMotion.Fade(Root, 1, 130, animate && FluentMotion.VisibleMotion(Root));
+    }
+
+    internal void DismissAfterFocusLoss()
+    {
+        searchTimer.Stop();
+        preview.Hide();
+        dismissal.Begin(FluentMotion.VisibleMotion(Root));
     }
 
     internal bool PrepareForWake() => dismissal.PrepareForWake();
