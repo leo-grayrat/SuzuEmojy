@@ -15,6 +15,7 @@ internal static class FluentInputTests
     internal static async Task Run()
     {
         CheckKeyboard();
+        CheckSwitchMotion();
         var content = new Canvas { Height = 2500 };
         var scroll = CreateScroll(content);
         Layout(scroll);
@@ -188,6 +189,18 @@ internal static class FluentInputTests
         scroll.AdvanceFrame(.025, 400);
         at(wheelStart + 50);
         Require(!scroll.IsContinuousScrolling, "Stopping the gesture must discard pending autoscroll.");
+    }
+
+    private static void CheckSwitchMotion()
+    {
+        var knob = new Border();
+        knob.SetValue(FluentMotion.DisabledProperty, true);
+        SwitchMotion.SetChecked(knob, true);
+        Require(knob.RenderTransform is System.Windows.Media.TranslateTransform on && on.X == 19,
+            "A checked switch must reach its final position without animation.");
+        SwitchMotion.SetChecked(knob, false);
+        Require(knob.RenderTransform is System.Windows.Media.TranslateTransform off && off.X == 0,
+            "An unchecked switch must return to its initial position without animation.");
     }
 
     private static void CheckKeyboard()
