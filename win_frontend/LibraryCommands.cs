@@ -153,7 +153,9 @@ internal sealed class LibraryCommands(string repository, string data)
         await gate.WaitAsync(cancellation);
         try
         {
-            if (ReferenceEquals(gate, serial))
+            // Raw file export validates image paths and writes only outside the library.
+            // Keep it available for salvage even if index recovery is blocked.
+            if (ReferenceEquals(gate, serial) && command.Action != "export_files")
                 await Task.Run(() => IndexEditRecovery.Recover(data), cancellation);
             if (command.Action == "recent" && command.Paths is { Length: 1 } paths && refurbishedNames is { } names &&
                 !File.Exists(paths[0]) && names.TryGetValue(Path.GetFileName(paths[0]), out var renamed))
