@@ -117,7 +117,7 @@ internal static class NativeEditTests
 
     private static void CheckIndexCrashRecovery(string output)
     {
-        foreach (var checkpoint in new[] { "category_icons.json", "categories.json", "committed" })
+        foreach (var checkpoint in new[] { "staged", "category_icons.json", "categories.json", "committed", "retired" })
         {
             var root = Directory.CreateDirectory(Path.Combine(output, $"crash-{Guid.NewGuid():N}")).FullName;
             File.WriteAllText(Path.Combine(root, "category_icons.json"), "{}");
@@ -136,7 +136,7 @@ internal static class NativeEditTests
             Require(child.ExitCode == 73, $"Crash worker exited unexpectedly: {child.ExitCode}.");
             IndexEditRecovery.Recover(root);
             IndexEditRecovery.Recover(root);
-            bool committed = checkpoint == "committed";
+            bool committed = checkpoint is "committed" or "retired";
             using var read = WindowsSqlite.OpenIfPresent(Path.Combine(root, "categories.db"))!;
             Require(read.Read("SELECT name FROM categories", 1, CancellationToken.None).Single()[0] == (committed ? "new" : "old"),
                 "Database did not recover to the expected transaction.");
