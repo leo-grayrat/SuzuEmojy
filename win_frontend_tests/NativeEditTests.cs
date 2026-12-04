@@ -86,12 +86,16 @@ internal static class NativeEditTests
             Require(unchanged.Images.Select(x => x.Path).SequenceEqual(new[] { first, second, third }),
                 "A true no-op must not rewrite the current mirror.");
         }
-        // If the mirror is stale, the same gesture still repairs it.
+        // Even a stale mirror should not be published for a satisfied anchor.
         File.WriteAllText(orderMirror, "[]");
-        await runtime.Run(new("order_anchor", [first, second], Kind: "before"), false);
+        using (File.Open(orderMirror, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await runtime.Run(new("order_anchor", [first, second], Kind: "before"), false);
+        Require(File.ReadAllText(orderMirror) == "[]", "A satisfied anchor must leave mirror repair to a real edit.");
+        await runtime.Run(new("order_anchor", [second, first], Kind: "before"), false);
         Require(JsonSerializer.Deserialize<string[]>(File.ReadAllText(orderMirror))!
-            .SequenceEqual(new[] { Path.GetFileName(first), Path.GetFileName(second), Path.GetFileName(third) }),
-            "A no-op must not skip repair of a stale mirror.");
+            .SequenceEqual(new[] { Path.GetFileName(second), Path.GetFileName(first), Path.GetFileName(third) }),
+            "An actual move must publish the new order.");
+        await runtime.Run(new("order_anchor", [first, second], Kind: "before"), false);
         await Fails(() => runtime.Run(new("order_anchor", [first, outsider], Kind: "after"), true));
 
         var recent = (await runtime.Run(new("recent", [first], Limit: 3), false)).Result.Recent!;
