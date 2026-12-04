@@ -675,7 +675,8 @@ internal static class Program
             Require(!quick.IsDismissing && platform.Pastes == 1,
                 "A failed synchronous focus restore must hide immediately, without injecting into the source.");
             platform.Foreground = 99;
-            await Task.Delay(100);
+            var pasteTimer = (DispatcherTimer)typeof(DesktopSession).GetField("timer", privateInstance)!.GetValue(session)!;
+            await Until(() => !pasteTimer.IsEnabled);
             Require(platform.Pastes == 1, "Switching to another application must not send the pending sticker.");
 
             // Let a committed copy retry while the old quick panel is replaced.
