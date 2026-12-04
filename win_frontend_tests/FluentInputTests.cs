@@ -16,6 +16,7 @@ internal static class FluentInputTests
     {
         CheckKeyboard();
         CheckSwitchMotion();
+        CheckNoticePriority();
         var content = new Canvas { Height = 2500 };
         var scroll = CreateScroll(content);
         Layout(scroll);
@@ -189,6 +190,21 @@ internal static class FluentInputTests
         scroll.AdvanceFrame(.025, 400);
         at(wheelStart + 50);
         Require(!scroll.IsContinuousScrolling, "Stopping the gesture must discard pending autoscroll.");
+    }
+
+    private static void CheckNoticePriority()
+    {
+        var notice = new InlineNotice();
+        notice.SetValue(FluentMotion.DisabledProperty, true);
+        notice.Show("图库维护未完成", "请保留旧图库备份。", warning: true, persistent: true);
+        notice.ShowCopyConfirmation("已复制表情", "可使用 Ctrl+V 粘贴。");
+        Require(System.Windows.Automation.AutomationProperties.GetName(notice).Contains("请保留旧图库备份"),
+            "Copy confirmation must not replace recovery advice.");
+        notice.Dismiss();
+        notice.ShowCopyConfirmation("已复制表情", "可使用 Ctrl+V 粘贴。");
+        Require(System.Windows.Automation.AutomationProperties.GetName(notice).Contains("已复制表情"),
+            "Copy confirmation must resume after the warning is dismissed.");
+        notice.Dismiss();
     }
 
     private static void CheckSwitchMotion()
