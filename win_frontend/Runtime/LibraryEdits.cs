@@ -270,12 +270,10 @@ internal static class LibraryEdits
             ordered = LibraryOrder.MoveAnchor(current, names[0], names[1], command.Kind == "after", name => name, FileNames);
         }
         else ordered = LibraryOrder.ApplySubset(current, names, selected, name => name);
-        // A visible no-op may still move across hidden images. Compare full order
-        // and both persisted indexes before skipping the write.
-        if (command.Action == "order_anchor" && ordered.SequenceEqual(current, FileNames) &&
-            db.Read("SELECT image_path FROM item_orders ORDER BY sort_order ASC", 1, token)
-                .Select(row => row[0]).SequenceEqual(ordered, FileNames) &&
-            ReadNames(root, "order.json").SequenceEqual(ordered, FileNames))
+        // A filtered drop may still move across hidden images. If the latest
+        // full order already satisfies the anchor, leave index repair to an
+        // actual edit or maintenance rather than publishing for a no-op.
+        if (command.Action == "order_anchor" && ordered.SequenceEqual(current, FileNames))
             return;
         db.Execute("DELETE FROM item_orders", token);
         for (int i = 0; i < ordered.Length; i++)
