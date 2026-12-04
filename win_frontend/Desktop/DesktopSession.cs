@@ -298,7 +298,7 @@ internal sealed class DesktopSession : IDisposable
         panel.ResetSearch();
         var panelHandle = CursorPlacement.Move(panel, panel.RequestedSize);
         BeginActivation(panel, panelHandle, target);
-        panel.Show();
+        panel.ShowWithMotion();
         ActivateFromHotkey(panel, panelHandle);
     }
 
@@ -538,7 +538,7 @@ internal sealed class DesktopSession : IDisposable
         if (WakeBelongsTo(panelWindow) && !wake.Activated) return; // Activation may not have completed yet.
         EndPanelHandoff(panelWindow);
         if (sender is QuickPanel { IsVisible: true, IsDismissing: false } panel && !ReferenceEquals(panel, sendingQuickPanel))
-            panel.Hide();
+            panel.DismissAfterFocusLoss();
     }
 
     private void WindowClosing(object? sender, CancelEventArgs e)
