@@ -10,9 +10,10 @@ internal static class Program
     private static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-        if (args.Length != 2)
+        bool backup = args.Length == 3 && args[2] == "--read-only-backup";
+        if (args.Length != 2 && !backup)
         {
-            Console.Error.WriteLine("用法：SuzuEmojy.LibraryRefurbisher.exe <旧图库 data 目录> <尚不存在的新目录>");
+            Console.Error.WriteLine("用法：SuzuEmojy.LibraryRefurbisher.exe <旧图库 data 目录> <尚不存在的新目录> [--read-only-backup]");
             return 2;
         }
         var source = args[0];
@@ -23,10 +24,19 @@ internal static class Program
         try
         {
             if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
-            using var lease = LibraryRootLease.Acquire(source);
+            // The explicit backup option is for a disconnected, immutable copy.
+            // A live library must always participate in the shared lock.
+            using var lease = backup ? LibraryRootLease.AcquireBackupRead(source) : LibraryRootLease.AcquireForRead(source);
+            if (lease is null)
+                Console.Error.WriteLine("正在读取无锁的只读备份；请确保其他程序不会修改源目录。");
             // The standalone refurbisher promises not to modify the original
             // library; a pending edit must be recovered by the desktop app.
-            if (File.Exists(Path.Combine(source, ".index-edit-journal.json")))
+            var journal = Path.Combine(RuntimePrimitives.ExistingPath(source), ".index-edit-journal.json");
+            RuntimePrimitives.EnsureNotReparse(journal);
+            bool pending;
+            try { File.GetAttributes(journal); pending = true; }
+            catch (FileNotFoundException) { pending = false; }
+            if (pending)
                 throw new IOException("请先启动桌面程序恢复未完成的图库编辑，再退出并运行独立翻新工具。");
             var result = LibraryRefurbish.Run(source, destination, cancellation.Token,
                 (count, total) => Console.WriteLine($"已处理 {count}/{total}"));
