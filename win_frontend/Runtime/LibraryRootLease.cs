@@ -13,7 +13,7 @@ internal static class LibraryRootLease
     // as permission failures or bypass an active writer.
     internal static FileStream AcquireForRead(string data)
     {
-        var root = RuntimePrimitives.ExistingPath(data);
+        var root = RuntimePrimitives.ExistingPath(Path.GetFullPath(data));
         var path = Path.Combine(root, ".suzu-library.lock");
         RuntimePrimitives.EnsureNotReparse(path);
         try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
@@ -32,14 +32,14 @@ internal static class LibraryRootLease
     // is immutable for the duration. A pre-existing lock is never bypassed.
     internal static FileStream? AcquireBackupRead(string data)
     {
-        var root = RuntimePrimitives.ExistingPath(data);
+        var root = RuntimePrimitives.ExistingPath(Path.GetFullPath(data));
         var path = Path.Combine(root, ".suzu-library.lock");
         RuntimePrimitives.EnsureNotReparse(path);
         try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
         catch (FileNotFoundException)
         {
             try { return Acquire(root); }
-            catch (UnauthorizedAccessException)
+            catch (Exception error) when (error is UnauthorizedAccessException || IsWriteProtected(error))
             {
                 // Legacy read-only backups may have no lock file. Recheck
                 // without File.Exists, which can hide an access-denied error.
@@ -48,6 +48,10 @@ internal static class LibraryRootLease
             }
         }
     }
+
+    private static bool IsWriteProtected(Exception error) =>
+        error is IOException io && ((io.HResult & 0xffff) == 19 ||
+            io.InnerException is IOException inner && (inner.HResult & 0xffff) == 19);
 
     internal static FileStream Acquire(string data)
     {
