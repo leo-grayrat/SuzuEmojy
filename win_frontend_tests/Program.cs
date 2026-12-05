@@ -1122,6 +1122,7 @@ internal static class Program
         }
         finally { prompt.Close(); rename.Close(); keywords.Close(); }
 
+
         void Render(FluentDialog dialog, string file)
         {
             Require(dialog is { WindowStyle: WindowStyle.None, AllowsTransparency: true, ShowInTaskbar: false,
