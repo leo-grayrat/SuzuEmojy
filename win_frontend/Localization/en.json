@@ -713,5 +713,16 @@
   "忽略非图片文件：{0}": "Non-image files ignored: {0}",
   "扫描子文件夹：{0}": "Subfolders scanned: {0}",
   "另有 {0} 条错误": "{0} more errors",
-  "正在处理: {0} / {1}": "Processing: {0} / {1}"
+  "正在处理: {0} / {1}": "Processing: {0} / {1}",
+  "选择背景图片": "Choose background image",
+  "图片": "Images",
+  "两个快捷键不能相同": "The two shortcuts must be different",
+  "备份索引和原始数据记录后，迁移旧数据、清理失效记录，并重建索引。不会删除图片。继续吗？": "Back up indexes and original records, migrate legacy data, remove invalid records and rebuild indexes. Images will not be deleted. Continue?",
+  "正在备份…": "Backing up…",
+  "正在迁移旧数据…": "Migrating legacy data…",
+  "正在清理失效记录…": "Cleaning invalid records…",
+  "正在补全索引：{0} / {1}": "Completing index: {0} / {1}",
+  "维护完成。": "Maintenance complete.",
+  "维护已完成，有 {0} 张图片未能编入索引。": "Maintenance completed; {0} images could not be indexed.",
+  "\n备份位置：": "\nBackup location: "
 }
