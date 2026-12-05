@@ -65,7 +65,7 @@ public partial class SettingsPage : UserControl
         Range(library, "quick_panel_height", "快速面板高度", "设置快速表情调用面板的高度（像素）", Fit, 480, 150, 1000, 10);
 
         Heading("个性化");
-        Card("界面语言", "重启软件后生效（部分高级页面仍为简体中文）", Font,
+        Card("语言 (Language)", "重启软件后生效", Font,
             Choice(library, "language", "zh", UiLanguage.Options));
         var mode = Choice(library, "appearance_mode", library.String("theme_mode", "system"),
             [("system", "跟随系统"), ("light", "浅色模式"), ("dark", "深色模式")]);
