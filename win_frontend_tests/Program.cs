@@ -1122,6 +1122,36 @@ internal static class Program
         }
         finally { prompt.Close(); rename.Close(); keywords.Close(); }
 
+        // Exercise the actual shared dialog controls under all restored languages.
+        try
+        {
+            foreach (var (code, expected) in new[] { ("en", "OK"), ("ja", "OK"), ("zh_TW", "確定") })
+            {
+                UiLanguage.Initialize(code);
+                const string userCategory = "新建分类";
+                var localized = FluentDialog.CreateTextInput(window, library,
+                    UiLanguage.T("重命名"), UiLanguage.T("请输入新的分类名称："), userCategory, false,
+                    out var field, out var ok);
+                try
+                {
+                    Require(Equals(ok.Content, expected) &&
+                        localized.Title == UiLanguage.T("重命名") &&
+                        localized.Body.Children.OfType<TextBlock>().First().Text == UiLanguage.T("请输入新的分类名称："),
+                        "The real category dialog must use the selected language.");
+                    Require(field.Text == userCategory && FluentDialog.TextValue(field) == userCategory,
+                        "User category names must not be translated.");
+                    var message = UiLanguage.F("即将删除分类：'{0}'\n此操作不可逆。", userCategory);
+                    Require(message.Contains(userCategory) && message != $"即将删除分类：'{userCategory}'\n此操作不可逆。",
+                        "Formatted confirmation must translate its template, not the category name.");
+                    var summary = UiLanguage.F("成功导入 {0} 张，跳过 {1} 张，失败 {2} 张。", 12, 34, 56);
+                    Require(summary.Contains("12") && summary.Contains("34") && summary.Contains("56"),
+                        "Import summaries must preserve all substituted counts.");
+                }
+                finally { localized.Close(); }
+            }
+        }
+        finally { UiLanguage.Initialize("zh"); }
+
         void Render(FluentDialog dialog, string file)
         {
             Require(dialog is { WindowStyle: WindowStyle.None, AllowsTransparency: true, ShowInTaskbar: false,
